@@ -4,117 +4,198 @@
     <meta charset="utf-8">
     <title>Aceite de EPI – Seleção de Itens</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        der: {
+                            50:'#effdfb',100:'#d7fbf6',200:'#b0f5ea',300:'#7de9db',400:'#3fd3c4',
+                            500:'#14b8a6',600:'#0f9487',700:'#0f766e',800:'#115e59',900:'#134e4a'
+                        }
+                    },
+                    boxShadow:{ soft:'0 6px 20px rgba(0,0,0,.06)'}
+                }
+            }
+        }
+    </script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <style>[x-cloak]{display:none!important}</style>
+    <style>[x-cloak]{display:none!important} @media print {.no-print{display:none!important}}</style>
 </head>
-<body class="bg-zinc-100">
-<div class="max-w-4xl mx-auto p-6"
+<body class="bg-zinc-100 text-zinc-900 antialiased">
+
+<div class="max-w-6xl mx-auto p-4 md:p-8"
      x-data="aceite({
-        itens: @js($entrega->itens
-            ->map(fn($it) => [
-                'id'    => $it->id,
-                'nome'  => $it->epi->nome,
-                'ca'    => $it->epi->ca,
-                'qtd'   => $it->quantidade,
-                'aceito'=> true,
-                'motivo'=> '',
-            ])
-            ->values()
-        )
+        itens: @js($entrega->itens->map(fn($it) => [
+            'id'    => $it->id,
+            'nome'  => $it->epi->nome,
+            'ca'    => $it->epi->ca,
+            'qtd'   => $it->quantidade,
+            'aceito'=> true,
+            'motivo'=> '',
+        ])->values())
      })">
 
+    {{-- Header institucional --}}
+    <header class="bg-white rounded-2xl shadow-soft border border-zinc-100 overflow-hidden mb-6">
+        <div class="bg-der-600 h-2"></div>
+        <div class="p-5 md:p-6">
+            <div class="flex flex-col md:flex-row md:items-center gap-3">
+                <div>
+                    <h1 class="text-xl md:text-2xl font-bold tracking-tight">Aceite de EPI</h1>
+                    <p class="text-sm text-zinc-500">Selecione o que será aceito e justifique recusas.</p>
+                </div>
+                <div class="md:ml-auto flex items-center gap-2">
+          <span class="inline-flex items-center gap-1 rounded-full bg-der-50 px-3 py-1 text-xs font-semibold text-der-700 ring-1 ring-inset ring-der-200">
+            Entrega #{{ $entrega->id }}
+          </span>
+                    <span class="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-inset ring-zinc-200">
+            {{ $entrega->unidade?->nome }}
+          </span>
+                </div>
+            </div>
 
-    <h1 class="text-2xl font-semibold mb-2">Aceite de EPI</h1>
-    <p class="text-zinc-600 mb-6">
-        Servidor: <strong>{{ $entrega->servidor?->nome }}</strong> ({{ $entrega->servidor?->matricula }}) —
-        Unidade: <strong>{{ $entrega->unidade?->nome }}</strong>
-    </p>
+            {{-- Metadados --}}
+            <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5">
+                <div class="rounded-xl border border-zinc-100 shadow-soft p-4">
+                    <div class="text-xs uppercase tracking-wide text-zinc-500">Servidor</div>
+                    <div class="font-semibold">{{ $entrega->servidor?->nome ?? '-' }}</div>
+                    <div class="text-sm text-zinc-600">Matrícula: {{ $entrega->servidor?->matricula ?? '-' }}</div>
+                </div>
+                <div class="rounded-xl border border-zinc-100 shadow-soft p-4">
+                    <div class="text-xs uppercase tracking-wide text-zinc-500">Função</div>
+                    <div class="font-semibold">{{ $entrega->servidor?->funcao?->nome ?? '-' }}</div>
+                </div>
+                <div class="rounded-xl border border-zinc-100 shadow-soft p-4">
+                    <div class="text-xs uppercase tracking-wide text-zinc-500">Data da Entrega</div>
+                    <div class="font-semibold">
+                        {{ ($entrega->data_entrega ?? now())->format('d/m/Y') }}
+                    </div>
+                </div>
+                <div class="rounded-xl border border-zinc-100 shadow-soft p-4">
+                    <div class="text-xs uppercase tracking-wide text-zinc-500">Contagem</div>
+                    <div class="flex gap-2 text-sm mt-1">
+            <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 ring-1 ring-emerald-200">
+              Aceitos <span class="font-semibold" x-text="totAceitos()"></span>
+            </span>
+                        <span class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-rose-700 ring-1 ring-rose-200">
+              Recusados <span class="font-semibold" x-text="itens.length - totAceitos()"></span>
+            </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
 
     {{-- FORM ÚNICO --}}
     <form method="POST"
           action="{{ route('aceite.processar', $entrega) }}"
-          class="bg-white rounded shadow p-4 space-y-4"
+          class="bg-white rounded-2xl shadow-soft border border-zinc-100 p-5 md:p-6 space-y-5"
           autocomplete="off"
           @submit="submitting = true">
         @csrf
 
-        {{-- Colapse / lista de itens --}}
-        <div class="flex items-center justify-between">
+        {{-- Barra de ações --}}
+        <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="font-semibold">Itens desta entrega</h2>
             <div class="flex items-center gap-2">
-                <button type="button" class="text-sm px-2 py-1 rounded border"
+                <button type="button" class="text-sm px-3 py-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-50"
                         @click="toggleTodos(true)">Marcar todos</button>
-                <button type="button" class="text-sm px-2 py-1 rounded border"
-                        @click="toggleTodos(false)">Desmarcar todos</button>
-                <button type="button" class="text-sm px-2 py-1 rounded border"
+                <button type="button" class="text-sm px-3 py-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-50"
+                        @click="toggleTodos(false)">Desmarcar</button>
+                <button type="button" class="text-sm px-3 py-1.5 rounded-lg border border-zinc-200 hover:bg-zinc-50"
                         @click="abrir = !abrir" x-text="abrir ? 'Ocultar' : 'Mostrar'"></button>
             </div>
         </div>
 
+        {{-- Lista --}}
         <div x-show="abrir" x-cloak>
-            <table class="min-w-full text-sm">
-                <thead class="bg-zinc-50">
-                <tr>
-                    <th class="text-left p-3">Aceitar</th>
-                    <th class="text-left p-3">EPI</th>
-                    <th class="text-left p-3">CA</th>
-                    <th class="text-left p-3">Qtd</th>
-                    <th class="text-left p-3 w-1/3">Motivo da recusa (se desmarcar)</th>
-                </tr>
-                </thead>
-                <tbody>
-                <template x-for="(it, idx) in itens" :key="it.id">
-                    <tr class="border-t">
-                        <td class="p-3 align-top">
-                            <input type="checkbox" class="w-5 h-5" x-model="it.aceito">
-
-                            <input type="hidden"
-                                   :name="`accepted[${it.id}]`"
-                                   value="on"
-                                   :disabled="!it.aceito">
-                        </td>
-
-                        <td class="p-3 align-top" x-text="it.nome"></td>
-                        <td class="p-3 align-top" x-text="it.ca"></td>
-                        <td class="p-3 align-top" x-text="it.qtd"></td>
-                        <td class="p-3">
-                            <textarea x-show="!it.aceito" x-cloak
-                                      class="w-full rounded border px-3 py-2"
-                                      rows="2"
-                                      placeholder="Descreva o motivo da recusa"
-                                      :name="`motivo[${it.id}]`"
-                                      x-model="it.motivo"></textarea>
-                        </td>
+            <div class="overflow-x-auto rounded-xl border border-zinc-200">
+                <table class="w-full text-sm">
+                    <thead class="bg-zinc-50">
+                    <tr class="text-left">
+                        <th class="px-3 py-2">Aceitar</th>
+                        <th class="px-3 py-2">EPI</th>
+                        <th class="px-3 py-2">CA</th>
+                        <th class="px-3 py-2">Qtd</th>
+                        <th class="px-3 py-2 w-1/3">Motivo da recusa (se desmarcar)</th>
                     </tr>
-                </template>
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody class="[&_tr:nth-child(even)]:bg-zinc-50">
+                    <template x-for="(it, idx) in itens" :key="it.id">
+                        <tr class="border-t border-zinc-200 align-top">
+                            <td class="px-3 py-3">
+                                <label class="inline-flex items-center gap-2 cursor-pointer">
+                                    <input type="checkbox" class="w-5 h-5 rounded border-zinc-300 text-der-600 focus:ring-der-500"
+                                           x-model="it.aceito">
+                                    <span class="text-xs text-zinc-600" x-text="it.aceito ? 'Aceito' : 'Recusar'"></span>
+                                </label>
+                                <input type="hidden" :name="`accepted[${it.id}]`" value="on" :disabled="!it.aceito">
+                            </td>
+                            <td class="px-3 py-3" x-text="it.nome"></td>
+                            <td class="px-3 py-3" x-text="it.ca"></td>
+                            <td class="px-3 py-3" x-text="it.qtd"></td>
+                            <td class="px-3 py-3">
+                                <div x-show="!it.aceito" x-cloak class="space-y-1">
+                    <textarea
+                        class="w-full rounded-lg border border-zinc-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-der-200"
+                        rows="2"
+                        placeholder="Descreva o motivo da recusa"
+                        :name="`motivo[${it.id}]`"
+                        x-model="it.motivo"
+                        :required="!it.aceito"
+                    ></textarea>
+                                    <div class="text-[11px] text-zinc-500">
+                                        <span x-text="(it.motivo || '').length"></span>/1000
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+                    </tbody>
+                </table>
+            </div>
             @error('itens')<p class="text-rose-600 mt-2">{{ $message }}</p>@enderror
         </div>
 
         {{-- Autenticação (no mesmo POST) --}}
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <input name="matricula"
-                   inputmode="numeric"
-                   autocomplete="off"
-                   autocapitalize="off" autocorrect="off" spellcheck="false"
-                   class="rounded border px-3 py-2" placeholder="Matrícula" required>
-            <input name="senha" type="password"
-                   autocomplete="new-password"
-                   autocapitalize="off" autocorrect="off" spellcheck="false"
-                   class="rounded border px-3 py-2" placeholder="Senha" required>
-            <button class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded"
-                    :disabled="submitting">
-                Finalizar e Gerar Documentos
-            </button>
-        </div>
-        @error('matricula')<p class="text-rose-600 mt-2">{{ $message }}</p>@enderror
-        @error('senha')    <p class="text-rose-600 mt-2">{{ $message }}</p>@enderror
-        @error('auth')     <p class="text-rose-600 mt-2">{{ $message }}</p>@enderror
+        <div class="rounded-2xl border border-zinc-100 bg-zinc-50 p-4">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <input name="matricula" inputmode="numeric" autocomplete="off"
+                       autocapitalize="off" autocorrect="off" spellcheck="false"
+                       class="rounded-lg border border-zinc-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-der-200"
+                       placeholder="Matrícula" required>
+                <input name="senha" type="password" autocomplete="new-password"
+                       autocapitalize="off" autocorrect="off" spellcheck="false"
+                       class="rounded-lg border border-zinc-300 px-3 py-2 focus:outline-none focus:ring-2 focus:ring-der-200"
+                       placeholder="Senha" required>
+                <div class="flex gap-2">
+                    <button class="flex-1 bg-der-600 hover:bg-der-700 text-white px-4 py-2 rounded-lg font-medium transition"
+                            :disabled="submitting">
+                        <span x-show="!submitting">Finalizar e Gerar Documentos</span>
+                        <span x-show="submitting" x-cloak class="inline-flex items-center gap-2 justify-center">
+              <svg class="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4A4 4 0 004 12z"></path>
+              </svg>
+              Processando…
+            </span>
+                    </button>
+                    <a href="{{ route('aceite.index') }}"
+                       class="no-print inline-flex items-center justify-center px-4 py-2 rounded-lg border border-zinc-300 hover:bg-white">
+                        Cancelar
+                    </a>
+                </div>
+            </div>
 
-        <div>
-            <a href="{{ route('aceite.index') }}" class="mt-2 inline-block px-4 py-2 rounded border">Cancelar</a>
+            {{-- errors --}}
+            <div class="mt-2 space-y-1">
+                @error('matricula')<p class="text-rose-600 text-sm">{{ $message }}</p>@enderror
+                @error('senha')    <p class="text-rose-600 text-sm">{{ $message }}</p>@enderror
+                @error('auth')     <p class="text-rose-600 text-sm">{{ $message }}</p>@enderror
+            </div>
         </div>
     </form>
 </div>
@@ -125,7 +206,8 @@
             abrir: true,
             submitting: false,
             itens: initial.itens || [],
-            toggleTodos(v){ this.itens.forEach(i => i.aceito = v) }
+            toggleTodos(v){ this.itens.forEach(i => { i.aceito = v; if(v){ i.motivo='' } }) },
+            totAceitos(){ return this.itens.filter(i => i.aceito).length }
         }
     }
 </script>
