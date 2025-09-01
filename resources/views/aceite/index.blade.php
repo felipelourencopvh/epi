@@ -22,21 +22,52 @@
         }
     </script>
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-    <style>[x-cloak]{ display:none !important; }</style>
+    <style>
+        [x-cloak]{ display:none!important; }
+        @media print {.no-print{display:none!important}}
+    </style>
 </head>
-<body class="bg-zinc-100 text-zinc-900 antialiased">
+<body class="bg-zinc-100 text-zinc-900 antialiased flex flex-col min-h-screen">
 
 @php
     $pdfUrl        = session('pdf_url');         // entrega
     $pdfRecusaUrl  = session('pdf_recusa_url');  // recusa (opcional)
     $showModal     = session()->has('confirmado') && ($pdfUrl || $pdfRecusaUrl);
     $servidor      = session('servidor_nome');
+
+    $barraPath = public_path('img/der/barraDeNavegacao.png');
+    $logoPath  = public_path('img/der/logoBranca.png');
+    $brasaoPath = public_path('img/der/brasao.png'); // opcional
 @endphp
 
-<div class="max-w-6xl mx-auto p-4 md:p-8" x-data="{ showModal: {{ $showModal ? 'true' : 'false' }} }">
+{{-- BARRA INSTITUCIONAL (topo) --}}
+<div class="no-print w-full relative">
+    <div
+        class="h-16 md:h-20"
+        style="background-image:url('{{ file_exists($barraPath) ? asset('img/der/barraDeNavegacao.png') : '' }}');
+           background-size:cover;background-position:center right;background-repeat:no-repeat;
+           background-color:#173463;">
+    </div>
 
-    {{-- Header institucional --}}
-    <header class="bg-white rounded-2xl shadow-soft border border-zinc-100 overflow-hidden mb-6">
+    @if(file_exists($logoPath))
+        <img
+            src="{{ asset('img/der/logoBranca.png') }}"
+            alt="DER - Governo de Rondônia"
+            class="pointer-events-none select-none absolute right-3 md:right-6 top-1/2 -translate-y-1/2 h-8 md:h-10"
+        >
+    @else
+        <div class="absolute right-3 md:right-6 top-1/2 -translate-y-1/2 text-white/90 text-xs md:text-sm">
+            DER • Governo de Rondônia
+        </div>
+    @endif
+</div>
+
+<div class="max-w-[80rem] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8"
+     x-data="{ showModal: {{ $showModal ? 'true' : 'false' }} }">
+
+
+    {{-- Header cartão --}}
+    <header class="bg-white rounded-2xl shadow-soft border border-zinc-100 overflow-hidden mb-12">
         <div class="bg-der-600 h-2"></div>
         <div class="p-5 md:p-6">
             <div class="flex flex-col md:flex-row md:items-center gap-3">
@@ -53,12 +84,10 @@
 
             {{-- Busca --}}
             <form method="GET" class="mt-4">
-                <div class="relative max-w-xl">
-                    <input
+                <div class="relative w-full max-w-2xl">
+                <input
                         class="w-full rounded-xl border border-zinc-300 px-4 py-2.5 pr-24 focus:outline-none focus:ring-2 focus:ring-der-200"
-                        name="q"
-                        value="{{ request('q') }}"
-                        placeholder="Busque por nome ou matrícula..."
+                        name="q" value="{{ request('q') }}" placeholder="Busque por nome ou matrícula..."
                     />
                     <div class="absolute inset-y-0 right-0 pr-1.5 flex items-center gap-1">
                         @if(request('q'))
@@ -125,14 +154,12 @@
         </div>
     @endif
 
-    {{-- Modal de sucesso com QR (só renderiza se tiver URL) --}}
+    {{-- Modal de sucesso --}}
     @if ($showModal)
         <div x-cloak x-show="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
             <div class="bg-white w-full max-w-md rounded-2xl p-6 shadow-lg space-y-4 border border-zinc-100">
                 <div class="flex items-start gap-3">
-                    <div class="mt-1 shrink-0 h-8 w-8 rounded-full bg-der-100 text-der-700 grid place-items-center">
-                        ✓
-                    </div>
+                    <div class="mt-1 shrink-0 h-8 w-8 rounded-full bg-der-100 text-der-700 grid place-items-center">✓</div>
                     <div>
                         <h2 class="text-lg font-semibold">Processo concluído</h2>
                         <p class="text-zinc-600">Olá <span class="font-medium">{{ $servidor }}</span>, baixe seus documentos:</p>
@@ -142,9 +169,7 @@
                 @if ($pdfUrl)
                     <div class="rounded-xl border border-zinc-200 p-4">
                         <div class="font-medium mb-2">Comprovante de Entrega</div>
-                        <div class="flex justify-center my-3">
-                            {!! \QrCode::size(180)->margin(1)->generate($pdfUrl) !!}
-                        </div>
+                        <div class="flex justify-center my-3">{!! \QrCode::size(180)->margin(1)->generate($pdfUrl) !!}</div>
                         <a href="{{ $pdfUrl }}" target="_blank"
                            class="block w-full text-center rounded-lg bg-der-600 hover:bg-der-700 text-white px-4 py-2">
                             Abrir PDF de Entrega
@@ -155,9 +180,7 @@
                 @if ($pdfRecusaUrl)
                     <div class="rounded-xl border border-zinc-200 p-4">
                         <div class="font-medium mb-2">Termo de Recusa</div>
-                        <div class="flex justify-center my-3">
-                            {!! \QrCode::size(180)->margin(1)->generate($pdfRecusaUrl) !!}
-                        </div>
+                        <div class="flex justify-center my-3">{!! \QrCode::size(180)->margin(1)->generate($pdfRecusaUrl) !!}</div>
                         <a href="{{ $pdfRecusaUrl }}" target="_blank"
                            class="block w-full text-center rounded-lg bg-rose-600 hover:bg-rose-700 text-white px-4 py-2">
                             Abrir PDF de Recusa
@@ -175,5 +198,29 @@
     @endif
 
 </div>
+
+{{-- RODAPÉ INSTITUCIONAL --}}
+
+{{-- Rodapé fixado no fim --}}
+<footer class="no-print mt-auto">
+    <div class="h-1 bg-der-600"></div>
+    <div class="bg-[#1f2f5c] text-white">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                @if(file_exists($logoPath))
+                    <img src="{{ asset('img/der/logoBranca.png') }}" alt="Logo DER" class="h-8 md:h-10">
+                @endif
+                <div class="text-xs md:text-sm tracking-wide">
+                    <span class="font-semibold">DEPARTAMENTO ESTADUAL DE ESTRADAS DE RODAGEM E TRANSPORTES - DER</span><br>
+                    <span class="opacity-80">Governo do Estado de Rondônia</span>
+                </div>
+            </div>
+            <div class="text-[11px] md:text-xs opacity-80">
+                SGE-EPIs {{ config('app.version', 'v1.0.0') }}
+            </div>
+        </div>
+    </div>
+</footer>
+
 </body>
 </html>
