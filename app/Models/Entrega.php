@@ -22,4 +22,11 @@ class Entrega extends Model
     public function unidade(){ return $this->belongsTo(Unidade::class); }
     public function responsavel(){ return $this->belongsTo(User::class, 'responsavel_id'); }
 
+    // app/Models/Entrega.php
+    public function recusas()
+    {
+        return $this->hasMany(\App\Models\EntregaRecusa::class);
+    }
+
+
 }

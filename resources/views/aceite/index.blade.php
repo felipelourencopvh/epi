@@ -11,9 +11,10 @@
 <body class="bg-zinc-100">
 
 @php
-    $pdfUrl     = session('pdf_url');
-    $showModal  = session()->has('confirmado') && !empty($pdfUrl);
-    $servidor   = session('servidor_nome');
+    $pdfUrl        = session('pdf_url');         // entrega
+    $pdfRecusaUrl  = session('pdf_recusa_url');  // recusa (opcional)
+    $showModal     = session()->has('confirmado') && ($pdfUrl || $pdfRecusaUrl);
+    $servidor      = session('servidor_nome');
 @endphp
 
 <div class="max-w-5xl mx-auto p-6" x-data="{ showModal: {{ $showModal ? 'true' : 'false' }} }">
@@ -51,9 +52,13 @@
                                    placeholder="Matrícula" required>
                             <input name="senha" type="password" class="flex-1 rounded border border-zinc-300 px-3 py-2"
                                    placeholder="Senha" required>
-                            <button class="shrink-0 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded">
-                                Confirmar
-                            </button>
+                            <td class="p-3">
+                                <a href="{{ route('aceite.selecionar', $e) }}"
+                                   class="inline-block bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded">
+                                    Aceitar
+                                </a>
+                            </td>
+
                         </form>
                     </td>
                 </tr>
@@ -81,27 +86,33 @@
 
     {{-- Modal de sucesso com QR (só renderiza se tiver URL) --}}
     @if ($showModal)
-        <div x-cloak x-show="showModal"
-             class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <div class="bg-white w-full max-w-md rounded-lg p-6 shadow-lg">
-                <h2 class="text-xl font-semibold">Recebimento confirmado</h2>
-                <p class="text-zinc-600 mt-1">
-                    Olá <span class="font-medium">{{ $servidor }}</span>,
-                    escaneie o QR Code para baixar seu comprovante.
-                </p>
+        <div x-cloak x-show="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+            <div class="bg-white w-full max-w-md rounded-lg p-6 shadow-lg space-y-4">
+                <h2 class="text-xl font-semibold">Processo concluído</h2>
+                <p class="text-zinc-600">Olá <span class="font-medium">{{ $servidor }}</span>, baixe seus documentos:</p>
 
-                <div class="flex justify-center my-5">
-                    {!! \QrCode::size(220)->margin(1)->generate($pdfUrl) !!}
-                </div>
+                @if ($pdfUrl)
+                    <div>
+                        <h3 class="font-medium mb-2">Comprovante de Entrega</h3>
+                        <div class="flex justify-center my-3">
+                            {!! \QrCode::size(180)->margin(1)->generate($pdfUrl) !!}
+                        </div>
+                        <a href="{{ $pdfUrl }}" target="_blank" class="block w-full text-center bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded">Abrir PDF de Entrega</a>
+                    </div>
+                @endif
 
-                <a href="{{ $pdfUrl }}" target="_blank"
-                   class="block text-center w-full bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded">
-                    Abrir PDF
-                </a>
+                @if ($pdfRecusaUrl)
+                    <hr>
+                    <div>
+                        <h3 class="font-medium mb-2">Termo de Recusa</h3>
+                        <div class="flex justify-center my-3">
+                            {!! \QrCode::size(180)->margin(1)->generate($pdfRecusaUrl) !!}
+                        </div>
+                        <a href="{{ $pdfRecusaUrl }}" target="_blank" class="block w-full text-center bg-rose-600 hover:bg-rose-700 text-white px-4 py-2 rounded">Abrir PDF de Recusa</a>
+                    </div>
+                @endif
 
-                <button type="button" class="mt-3 w-full border px-4 py-2 rounded" @click="showModal=false">
-                    Fechar
-                </button>
+                <button type="button" class="w-full border px-4 py-2 rounded" @click="showModal=false">Fechar</button>
             </div>
         </div>
     @endif
