@@ -1,0 +1,48 @@
+/* --- TOPBAR COM IMAGEM DE FUNDO EM TODA A LARGURA --- */
+
+/* caminho da imagem (coloque o arquivo em public/img/der/barraDeNavegacao.png) */
+:root{
+    --der-topbar-img: url('/img/der/barraDeNavegacao.png');
+}
+
+.fi-topbar{
+    position: sticky;         /* mantém o comportamento nativo */
+    top: 0;
+    z-index: 60;
+    overflow: clip;
+    background-color: #173463 !important;  /* cor base por baixo da arte */
+    /* opcional: garanta altura mínima (ajuste se quiser) */
+    /* min-height: 56px; */
+}
+
+/* A camada da imagem fica ATRÁS, cobrindo toda a topbar */
+.fi-topbar::after{
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--der-topbar-img);
+    background-repeat: no-repeat;
+    background-position: right center;  /* arte ancorada à direita */
+    background-size: cover;             /* cobre toda a faixa */
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Garante que tudo dentro da topbar fique acima da imagem */
+.fi-topbar > *{
+    position: relative;
+    z-index: 1;
+}
+
+/* remove qualquer fundo interno do header da topbar, se existir */
+.fi-topbar .fi-topbar-header{
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+/* (Opcional) se tiver uma versão escura da arte */
+/*.dark .fi-topbar::after{*/
+/*    !* background-image: url('/img/der/barraDeNavegacao-dark.png'); *!*/
+/*}*/
+
+/* --- FIM: TOPBAR --- */
