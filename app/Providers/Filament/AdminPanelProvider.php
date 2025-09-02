@@ -44,6 +44,8 @@ class AdminPanelProvider extends PanelProvider
 
             // ✅ Hook que injeta o <style> da barra (não depende de Vite)
             ->renderHook('panels::topbar.start', fn () => view('filament.der.topbar-bg'))
+            ->renderHook('panels::head.end', fn () => view('filament.der.brand-css'))
+
 
             // ✅ UM footer só
             ->renderHook('panels::footer', fn () => view('filament.der.footer'))
