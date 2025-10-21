@@ -18,7 +18,7 @@ Route::get('/documento/{tipo}/{hash}', [PublicEntregaController::class, 'validar
 // Terminal público (lista + seleção + aceite)
 Route::get('/aceite/{entrega}', [\App\Http\Controllers\PublicEntregaController::class, 'selecionar'])
     ->name('aceite.selecionar');
-Route::post('/aceite/{entrega}/autenticar', [\App\Http\Controllers\PublicEntregaController::class, 'autenticar'])
+Route::post('/aceite/{entrega}/autenticar', [\App\Http\Controllers\PublicEntregaController::class, '  '])
     ->name('aceite.autenticar');
 Route::post('/aceite/{entrega}/processar', [\App\Http\Controllers\PublicEntregaController::class, 'processar'])
     ->name('aceite.processar');

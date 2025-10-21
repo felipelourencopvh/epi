@@ -14,6 +14,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Hash;
 
 class ServidorResource extends Resource
 {
@@ -202,9 +203,9 @@ class ServidorResource extends Resource
                             ->label('Confirme a nova senha'),
                     ])
                     ->action(function (Servidor $record, array $data) {
-                        User::whereKey($record->user_id)->update([
-                            'password' => $data['password'], // cast 'hashed' do Model User cuida
-                        ]);
+                        $user = User::findOrFail($record->user_id);
+                        $user->password = Hash::make($data['password']); // 🔒 Aplica hash manualmente
+                        $user->save();
                     }),
 
                 // ✅ Atualizar E-MAIL (novo botão)

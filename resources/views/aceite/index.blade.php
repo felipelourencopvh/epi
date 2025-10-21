@@ -30,17 +30,16 @@
 <body class="bg-zinc-100 text-zinc-900 antialiased flex flex-col min-h-screen">
 
 @php
-    $pdfUrl        = session('pdf_url');         // entrega
-    $pdfRecusaUrl  = session('pdf_recusa_url');  // recusa (opcional)
+    $pdfUrl        = session('pdf_url');
+    $pdfRecusaUrl  = session('pdf_recusa_url');
     $showModal     = session()->has('confirmado') && ($pdfUrl || $pdfRecusaUrl);
     $servidor      = session('servidor_nome');
 
     $barraPath = public_path('img/der/barraDeNavegacao.png');
     $logoPath  = public_path('img/der/logoBranca.png');
-    $brasaoPath = public_path('img/der/brasao.png'); // opcional
 @endphp
 
-{{-- BARRA INSTITUCIONAL (topo) --}}
+{{-- Barra institucional --}}
 <div class="no-print w-full relative">
     <div
         class="h-16 md:h-20"
@@ -65,8 +64,7 @@
 <div class="max-w-[80rem] w-full mx-auto px-4 sm:px-6 lg:px-8 py-8"
      x-data="{ showModal: {{ $showModal ? 'true' : 'false' }} }">
 
-
-    {{-- Header cartão --}}
+    {{-- Header --}}
     <header class="bg-white rounded-2xl shadow-soft border border-zinc-100 overflow-hidden mb-12">
         <div class="bg-der-600 h-2"></div>
         <div class="p-5 md:p-6">
@@ -76,16 +74,16 @@
                     <p class="text-sm text-zinc-500">Localize o servidor e finalize o aceite dos EPIs.</p>
                 </div>
                 <div class="md:ml-auto flex items-center gap-2">
-          <span class="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-inset ring-zinc-200">
-            Pendentes: {{ $entregas->count() }}
-          </span>
+                    <span class="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-3 py-1 text-xs font-semibold text-zinc-700 ring-1 ring-inset ring-zinc-200">
+                        Pendentes: {{ $pendentes->count() }}
+                    </span>
                 </div>
             </div>
 
             {{-- Busca --}}
             <form method="GET" class="mt-4">
                 <div class="relative w-full max-w-2xl">
-                <input
+                    <input
                         class="w-full rounded-xl border border-zinc-300 px-4 py-2.5 pr-24 focus:outline-none focus:ring-2 focus:ring-der-200"
                         name="q" value="{{ request('q') }}" placeholder="Busque por nome ou matrícula..."
                     />
@@ -101,8 +99,11 @@
         </div>
     </header>
 
-    {{-- Lista de entregas --}}
-    <section class="bg-white rounded-2xl shadow-soft border border-zinc-100 overflow-hidden">
+    {{-- 🔹 Pendentes --}}
+    <section class="bg-white rounded-2xl shadow-soft border border-zinc-100 overflow-hidden mb-10">
+        <div class="p-4 border-b border-zinc-200 bg-zinc-50 font-semibold text-zinc-700">
+            Pendentes de Assinatura ({{ $pendentes->count() }})
+        </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
                 <thead class="bg-zinc-50">
@@ -114,7 +115,7 @@
                 </tr>
                 </thead>
                 <tbody class="[&_tr:nth-child(even)]:bg-zinc-50">
-                @forelse($entregas as $e)
+                @forelse($pendentes as $e)
                     <tr class="border-t border-zinc-200">
                         <td class="p-3 font-medium">
                             {{ $e->servidor?->nome }}
@@ -132,27 +133,74 @@
                         </td>
                     </tr>
                 @empty
-                    <tr class="border-t">
-                        <td class="p-8 text-center text-zinc-500" colspan="4">
-                            Nenhuma entrega pendente.
-                        </td>
-                    </tr>
+                    <tr><td colspan="4" class="p-8 text-center text-zinc-500">Nenhuma entrega pendente.</td></tr>
                 @endforelse
                 </tbody>
             </table>
         </div>
     </section>
 
-    {{-- Erros de validação --}}
-    @if ($errors->any())
-        <div class="mt-4 bg-rose-50 text-rose-700 border border-rose-200 p-3 rounded-xl">
-            <ul class="list-disc pl-5 space-y-0.5">
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
+    {{-- 🔹 Já assinadas --}}
+    <section class="bg-white rounded-2xl shadow-soft border border-zinc-100 overflow-hidden">
+        <div class="p-4 border-b border-zinc-200 bg-zinc-50 font-semibold text-zinc-700">
+            Entregas Já Assinadas ({{ $assinadas->count() }})
         </div>
-    @endif
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead class="bg-zinc-50">
+                <tr class="text-left">
+                    <th class="p-3 border-b border-zinc-200">Servidor</th>
+                    <th class="p-3 border-b border-zinc-200">Matrícula</th>
+                    <th class="p-3 border-b border-zinc-200">Unidade</th>
+                    <th class="p-3 border-b border-zinc-200 w-40">Ações</th>
+                </tr>
+                </thead>
+                <tbody class="[&_tr:nth-child(even)]:bg-zinc-50">
+                @forelse($assinadas as $e)
+                    <tr class="border-t border-zinc-200">
+                        <td class="p-3 font-medium">
+                            {{ $e->servidor?->nome }}
+                            @if($e->servidor?->funcao?->nome)
+                                <div class="text-xs text-zinc-500">{{ $e->servidor?->funcao?->nome }}</div>
+                            @endif
+                        </td>
+                        <td class="p-3">{{ $e->servidor?->matricula }}</td>
+                        <td class="p-3">{{ $e->unidade?->nome }}</td>
+                        <td class="p-3">
+                            <div class="flex items-center gap-2">
+                                {{-- PDF de entrega --}}
+                                @if($e->pdf_path)
+                                    <a href="{{ url($e->pdf_path) }}" target="_blank"
+                                       class="inline-flex items-center gap-1 rounded-md border border-der-600 text-der-700 text-sm font-medium px-3 py-1 hover:bg-der-50 transition">
+                                        Entrega
+                                    </a>
+                                @endif
+
+                                {{-- PDF(s) de recusa --}}
+                                @foreach($e->recusas as $recusa)
+                                    @if($recusa->pdf_path)
+                                        <a href="{{ url($recusa->pdf_path) }}" target="_blank"
+                                           class="inline-flex items-center gap-1 rounded-md border border-rose-600 text-rose-700 text-sm font-medium px-3 py-1 hover:bg-rose-50 transition">
+                                            Recusa
+                                        </a>
+                                    @endif
+                                @endforeach
+
+                                @if(!$e->pdf_path && $e->recusas->isEmpty())
+                                    <span class="text-zinc-400 text-xs">Sem documentos</span>
+                                @endif
+                            </div>
+                        </td>
+
+
+                    </tr>
+                @empty
+                    <tr><td colspan="4" class="p-8 text-center text-zinc-500">Nenhuma entrega assinada.</td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+    </section>
 
     {{-- Modal de sucesso --}}
     @if ($showModal)
@@ -199,9 +247,7 @@
 
 </div>
 
-{{-- RODAPÉ INSTITUCIONAL --}}
-
-{{-- Rodapé fixado no fim --}}
+{{-- Rodapé institucional --}}
 <footer class="no-print mt-auto">
     <div class="h-1 bg-der-600"></div>
     <div class="bg-[#1f2f5c] text-white">

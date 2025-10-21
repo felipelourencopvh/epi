@@ -11,14 +11,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use App\Services\ComprovanteService;
 
-
 class PublicEntregaController extends Controller
 {
     public function index(Request $request)
     {
         $q = trim((string) $request->get('q', ''));
 
-        $entregas = Entrega::query()
+        // 🔹 Entregas pendentes
+        $pendentes = Entrega::query()
             ->with(['servidor', 'unidade'])
             ->where('termo_assinado', false)
             ->when($q !== '', function ($qry) use ($q) {
@@ -30,10 +30,24 @@ class PublicEntregaController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
-        return view('aceite.index', compact('entregas'));
+        // 🔹 Entregas assinadas (com recusa opcional)
+        $assinadas = Entrega::query()
+            ->with(['servidor', 'unidade', 'recusas']) // 👈 incluí as recusas aqui
+            ->where('termo_assinado', true)
+            ->when($q !== '', function ($qry) use ($q) {
+                $qry->whereHas('servidor', function ($qq) use ($q) {
+                    $qq->where('nome', 'like', "%{$q}%")
+                        ->orWhere('matricula', 'like', "%{$q}%");
+                });
+            })
+            ->orderByDesc('created_at')
+            ->get();
+
+        return view('aceite.index', compact('pendentes', 'assinadas'));
     }
 
-    /** Tela com a listagem de itens para aquele servidor/entrega */
+
+    /** Tela de seleção de itens */
     public function selecionar(Request $request, Entrega $entrega)
     {
         abort_if($entrega->termo_assinado, 403, 'Entrega já assinada.');
@@ -41,7 +55,7 @@ class PublicEntregaController extends Controller
         return view('aceite.selecionar', compact('entrega'));
     }
 
-    /** Autentica matrícula/senha e volta pra tela de seleção já autenticado */
+    /** Autentica matrícula/senha e redireciona */
     public function autenticar(Request $request, Entrega $entrega)
     {
         $data = $request->validate([
@@ -57,18 +71,15 @@ class PublicEntregaController extends Controller
             return back()->withErrors(['senha' => 'Senha inválida.']);
         }
 
-        // Guardamos o ID do assinante na sessão apenas para este aceite
         session(['aceite_user_id' => $usr->id]);
-
         return redirect()->route('aceite.selecionar', $entrega);
     }
 
-    /** Processa aceite: baixa estoque dos aceitos, cria recusas, gera 2 PDFs */
+    /** Processa o aceite (gera PDFs, baixa estoque etc.) */
     public function processar(Request $request, Entrega $entrega)
     {
         abort_if($entrega->termo_assinado, 403, 'Entrega já assinada.');
 
-        // 1) Autenticação no mesmo POST
         $cred = $request->validate([
             'matricula' => ['required'],
             'senha'     => ['required'],
@@ -83,19 +94,18 @@ class PublicEntregaController extends Controller
         }
         $assinanteId = $usr->id;
 
-        // 2) Itens aceitos/recusados
         $payload = $request->validate([
             'accepted'   => ['array'],
             'accepted.*' => ['nullable'],
             'motivo'     => ['array'],
-            'motivo.*'   => ['nullable','string','max:1000'],
+            'motivo.*'   => ['nullable', 'string', 'max:1000'],
         ]);
+
         $acceptedIds = array_keys($payload['accepted'] ?? []);
         $motivos     = $payload['motivo'] ?? [];
 
         $entrega->load(['itens.epi', 'servidor.funcao', 'unidade', 'responsavel']);
-
-        $itensAceitos   = [];
+        $itensAceitos = [];
         $itensRecusados = [];
 
         foreach ($entrega->itens as $it) {
@@ -117,7 +127,8 @@ class PublicEntregaController extends Controller
         [$pdfEntregaUrl, $pdfRecusaUrl] = [null, null];
 
         DB::transaction(function () use ($entrega, $assinanteId, $itensAceitos, $itensRecusados, &$pdfEntregaUrl, &$pdfRecusaUrl) {
-            // 3) Baixa de estoque
+
+            // 🔹 Baixa de estoque dos aceitos
             foreach ($itensAceitos as $it) {
                 $estoque = Estoque::firstOrCreate(
                     ['unidade_id' => $entrega->unidade_id, 'epi_id' => $it->epi_id],
@@ -129,96 +140,95 @@ class PublicEntregaController extends Controller
                 $estoque->decrement('qtd_atual', $it->quantidade);
             }
 
-            // 4) PDF ENTREGA
+            // 🔹 PDF de entrega
             if (!empty($itensAceitos)) {
                 $itens = collect($itensAceitos)->map(fn($it) => [
-                    'ca'   => $it->epi->ca,
+                    'ca' => $it->epi->ca,
                     'nome' => $it->epi->nome,
-                    'qtd'  => $it->quantidade,
+                    'qtd' => $it->quantidade,
                     'tipo' => $it->epi->unidade_medida,
-                    'mer'  => $it->mer,
+                    'mer' => $it->mer,
                     'data' => $entrega->data_entrega ?? now(),
                 ])->values()->all();
 
                 $payloadEntrega = [
                     'cabecalho' => [
-                        'org'        => 'GOVERNO DO ESTADO DE RONDÔNIA',
+                        'org' => 'GOVERNO DO ESTADO DE RONDÔNIA',
                         'secretaria' => 'Departamento Estadual de Estradas de Rodagem e Transportes - DER',
-                        'titulo'     => 'FICHA DE CAUTELA E ENTREGA DE EPI',
-                        'subtitulo'  => 'COMPROVANTE DE ENTREGA DE EPI',
+                        'titulo' => 'FICHA DE CAUTELA E ENTREGA DE EPI',
+                        'subtitulo' => 'COMPROVANTE DE ENTREGA DE EPI',
                     ],
                     'servidor' => [
-                        'nome'      => $entrega->servidor?->nome,
+                        'nome' => $entrega->servidor?->nome,
                         'matricula' => $entrega->servidor?->matricula,
-                        'cargo'     => $entrega->servidor?->funcao?->nome,
+                        'cargo' => $entrega->servidor?->funcao?->nome,
                     ],
                     'unidade' => ['nome' => $entrega->unidade?->nome],
                     'responsavel' => [
-                        'nome'  => $entrega->responsavel?->name,
+                        'nome' => $entrega->responsavel?->name,
                         'cargo' => 'Responsável pela Entrega',
                     ],
-                    'itens'   => $itens,
+                    'itens' => $itens,
                     'assinaturas' => [
                         [
-                            'nome'   => $entrega->servidor?->nome,
-                            'cargo'  => $entrega->servidor?->funcao?->nome ?? 'Servidor',
-                            'data'   => now(),
-                            'sistema'=> 'SGE-EPIs',
+                            'nome' => $entrega->servidor?->nome,
+                            'cargo' => $entrega->servidor?->funcao?->nome ?? 'Servidor',
+                            'data' => now(),
+                            'sistema' => 'SGE-EPIs',
                         ],
                         [
-                            'nome'   => $entrega->responsavel?->name ?? 'Responsável pela Entrega',
-                            'cargo'  => 'Responsável pela Entrega',
-                            'data'   => now(),
-                            'sistema'=> 'SGE-EPIs',
+                            'nome' => $entrega->responsavel?->name ?? 'Responsável pela Entrega',
+                            'cargo' => 'Responsável pela Entrega',
+                            'data' => now(),
+                            'sistema' => 'SGE-EPIs',
                         ],
                     ],
                 ];
 
                 $out = ComprovanteService::gerar('ENTREGA', $payloadEntrega);
-
                 $entrega->update([
-                    'termo_assinado'    => true,
+                    'termo_assinado' => true,
                     'assinante_user_id' => $assinanteId,
-                    'assinada_em'       => now(),
-                    'hash_token'        => $out['hash'],
-                    'pdf_path'          => $out['path'],
+                    'assinada_em' => now(),
+                    'hash_token' => $out['hash'],
+                    'pdf_path' => $out['path'],
                 ]);
 
                 $pdfEntregaUrl = url($out['path']);
             }
 
-            // 5) PDF RECUSA
+            // 🔹 PDF de recusa (opcional)
             if (!empty($itensRecusados)) {
                 $itens = collect($itensRecusados)->map(function ($pair) {
                     [$it, $motivo] = $pair;
                     return [
-                        'ca'     => $it->epi->ca,
-                        'nome'   => $it->epi->nome,
-                        'qtd'    => $it->quantidade,
+                        'ca' => $it->epi->ca,
+                        'nome' => $it->epi->nome,
+                        'qtd' => $it->quantidade,
                         'motivo' => $motivo,
                     ];
                 })->values()->all();
 
                 $payloadRecusa = [
                     'cabecalho' => [
-                        'org'        => 'GOVERNO DO ESTADO DE RONDÔNIA',
+                        'org' => 'GOVERNO DO ESTADO DE RONDÔNIA',
                         'secretaria' => 'Departamento Estadual de Estradas de Rodagem e Transportes - DER',
-                        'titulo'     => 'TERMO DE RECUSA',
-                        'subtitulo'  => 'Gerenciamento de EPI por Função',
+                        'titulo' => 'TERMO DE RECUSA',
+                        'subtitulo' => 'Gerenciamento de EPI por Função',
                     ],
                     'servidor' => [
-                        'nome'      => $entrega->servidor?->nome,
+                        'nome' => $entrega->servidor?->nome,
                         'matricula' => $entrega->servidor?->matricula,
-                        'cargo'     => $entrega->servidor?->funcao?->nome,
+                        'cargo' => $entrega->servidor?->funcao?->nome,
                     ],
                     'unidade' => ['nome' => $entrega->unidade?->nome],
-                    'itens'   => $itens,
+                    'itens' => $itens,
                     'assinaturas' => [
                         [
-                            'nome'   => $entrega->servidor?->nome,
-                            'cargo'  => $entrega->servidor?->funcao?->nome ?? 'Servidor',
-                            'data'   => now(),
-                            'sistema'=> 'SGE-EPIs',
+                            'nome' => $entrega->servidor?->nome,
+                            'cargo' => $entrega->servidor?->funcao?->nome ?? 'Servidor',
+                            'data' => now(),
+                            'sistema' => 'SGE-EPIs',
                         ],
                     ],
                 ];
@@ -228,14 +238,14 @@ class PublicEntregaController extends Controller
 
                 foreach ($itensRecusados as [$it, $motivo]) {
                     EntregaRecusa::create([
-                        'entrega_id'        => $entrega->id,
-                        'entrega_item_id'   => $it->id,
-                        'motivo'            => $motivo,
-                        'assinado'          => true,
+                        'entrega_id' => $entrega->id,
+                        'entrega_item_id' => $it->id,
+                        'motivo' => $motivo,
+                        'assinado' => true,
                         'assinante_user_id' => $assinanteId,
-                        'assinada_em'       => now(),
-                        'hash_token'        => $outR['hash'],
-                        'pdf_path'          => $outR['path'],
+                        'assinada_em' => now(),
+                        'hash_token' => $outR['hash'],
+                        'pdf_path' => $outR['path'],
                     ]);
                 }
             }
@@ -248,7 +258,6 @@ class PublicEntregaController extends Controller
             ->with('pdf_url', $pdfEntregaUrl)
             ->with('pdf_recusa_url', $pdfRecusaUrl);
     }
-
     private function urlValidacao(string $tipo, string $hash): string
     {
         return route('doc.validar', ['tipo' => $tipo, 'hash' => $hash]);

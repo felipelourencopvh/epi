@@ -30,7 +30,6 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
 
-            // ✅ UMA brandLogo (aponta pro brand.blade sem fundo)
             ->brandLogo(fn () => new HtmlString(view('filament.der.brand')->render()))
 
             ->colors(['primary' => Color::Amber])
@@ -44,12 +43,10 @@ class AdminPanelProvider extends PanelProvider
             ->widgets([ Widgets\AccountWidget::class, Widgets\FilamentInfoWidget::class ])
 
 
-            // ✅ Hook que injeta o <style> da barra (não depende de Vite)
             ->renderHook('panels::topbar.start', fn () => view('filament.der.topbar-bg'))
             ->renderHook('panels::head.end', fn () => view('filament.der.brand-css'))
 
 
-            // ✅ UM footer só
             ->renderHook('panels::footer', fn () => view('filament.der.footer'))
 
             ->middleware([

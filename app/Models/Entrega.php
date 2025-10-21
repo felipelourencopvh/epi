@@ -25,8 +25,9 @@ class Entrega extends Model
     // app/Models/Entrega.php
     public function recusas()
     {
-        return $this->hasMany(\App\Models\EntregaRecusa::class);
+        return $this->hasMany(EntregaRecusa::class, 'entrega_id');
     }
+
 
 
 }
